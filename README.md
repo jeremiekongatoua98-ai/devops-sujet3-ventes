@@ -1,21 +1,21 @@
 # Plateforme de tableau de bord des ventes
 
-> **État du projet : démarrage.** Ce dépôt contient actuellement l’arborescence de départ. Les services et leurs commandes de lancement restent à construire et à documenter avec le groupe.
+> **État : configuration de départ.** L’arborescence, Compose et les variables d’exemple sont préparés. Les conteneurs de l’API et du tableau de bord nécessitent encore le code et les Dockerfiles de leurs responsables.
 
 ## Objectif
 
-Construire une plateforme de tableau de bord des ventes qui prédit les ventes de la semaine suivante. Le projet doit pouvoir être reconstruit sur une autre machine et surveiller ses services, afin de détecter une panne ou une dérive avant que les utilisateurs ne la constatent.
+Construire un tableau de bord des ventes avec une prévision pour la semaine suivante. La plateforme doit pouvoir être reconstruite sur une autre machine et surveillée pour repérer une panne ou une dérive avant qu’elle ne gêne les utilisateurs.
 
-## Architecture prévue
+## Choix techniques proposés
 
-- **Tableau de bord** : application Streamlit.
-- **API de prévision et base de données** : à préciser avec le groupe.
-- **Démarrage local** : Docker Compose.
-- **Infrastructure** : Terraform avec le fournisseur Docker, puis déploiement Kubernetes avec sondes de santé.
-- **Observabilité** : Prometheus et Grafana, avec une alerte lorsqu’un Pod est arrêté.
-- **Données et modèles** : DVC pour versionner les données et MLflow pour suivre et comparer les modèles.
+- **Tableau de bord :** Streamlit, dans `app/dashboard/`.
+- **API de prévision :** FastAPI, dans `app/api/`.
+- **Base :** serveur MySQL `8.4.13`, lancé en conteneur Docker.
+- **Démarrage local :** Docker Compose lance le tableau de bord, l’API et MySQL.
+- **Données et modèles :** DVC et MLflow, à configurer avec le responsable de cette partie.
+- **Infrastructure et observabilité :** Terraform, Kubernetes, Prometheus et Grafana, à configurer avec les responsables concernés.
 
-Cette architecture décrit l’objectif du sujet. Elle ne signifie pas que ces composants sont déjà configurés dans le dépôt.
+Ces choix définissent le contrat de départ du groupe. Ils devront rester alignés avec le code effectivement livré par les membres.
 
 ## Organisation du dépôt
 
@@ -31,13 +31,61 @@ monitoring/
   grafana/
   prometheus/
 scripts/
+.env.example
+.gitignore
+compose.yaml
 README.md
 ```
 
-## Reconstruction
+## Prérequis
 
-Les prérequis, variables d’environnement et commandes exactes seront ajoutés après la mise en place de Docker Compose, de l’API, de la base et de la récupération des données. Les instructions finales devront permettre de reconstruire la plateforme depuis un clone propre du dépôt.
+- Git pour récupérer le dépôt.
+- Docker Desktop avec Docker Compose v2.
+- MySQL Workbench est facultatif : il sert à se connecter au serveur MySQL lancé par Compose.
+
+## Configuration locale
+
+Dans PowerShell, depuis la racine du dépôt :
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Le fichier `.env.example` contient des valeurs de démonstration. Le fichier local `.env` ne doit pas être ajouté à Git. N’y mettez aucun secret réel destiné à un service partagé ou de production.
+
+## Démarrer la plateforme
+
+Ces commandes seront utilisables quand les responsables de l’application auront ajouté `app/api/Dockerfile`, `app/dashboard/Dockerfile` et le code de démarrage correspondant :
+
+```powershell
+docker compose config
+docker compose up --build
+```
+
+- Tableau de bord : http://localhost:8501
+- API : http://localhost:8000
+- MySQL Workbench : hôte `127.0.0.1`, port `3307`, base `sales`, utilisateur `sales_app`. Le mot de passe local est défini dans `.env`.
+
+Dans Compose, l’API se connecte à MySQL avec l’hôte `mysql` et le port interne `3306`. Elle ne doit pas utiliser `localhost` pour joindre le conteneur de base.
+
+Pour arrêter les conteneurs sans supprimer les données de la base :
+
+```powershell
+docker compose down
+```
+
+## Variables définies
+
+| Variable | Rôle | Valeur d’exemple |
+|---|---|---|
+| `MYSQL_ROOT_PASSWORD` | Mot de passe local du compte administrateur MySQL | défini dans `.env.example` |
+| `MYSQL_DATABASE` | Nom de la base créée au premier démarrage | `sales` |
+| `MYSQL_USER` | Compte utilisé par l’API | `sales_app` |
+| `MYSQL_PASSWORD` | Mot de passe local du compte API | défini dans `.env.example` |
+| `MYSQL_HOST_PORT` | Port MySQL accessible depuis l’ordinateur | `3307` |
+| `API_PORT` | Port de l’API accessible depuis l’ordinateur | `8000` |
+| `DASHBOARD_PORT` | Port du tableau de bord accessible depuis l’ordinateur | `8501` |
 
 ## Sécurité
 
-Ne placez aucun mot de passe, jeton ou autre secret dans le dépôt. Les variables nécessaires seront documentées avec des valeurs d’exemple dans un fichier `.env.example`, sans vraie valeur secrète.
+Ne poussez jamais le fichier `.env`, un mot de passe ou un jeton dans Git. Seul `.env.example`, avec des valeurs de démonstration, est versionné.
