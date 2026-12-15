@@ -4,8 +4,7 @@ import os
 import requests
 import streamlit as st
 
-API_URL = os.environ.get("API_URL", "http://api:8000")
-
+API_URL = os.environ.get("API_BASE_URL", ...)
 st.title("Tableau de bord des ventes")
 store = st.number_input("Magasin", min_value=1, value=1)
 try:
