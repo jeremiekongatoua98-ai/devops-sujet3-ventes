@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+venv
+__pycache__
+.pytest_cache
+.dvc/cache
+.dvc/tmp
+infra/terraform/.terraform
+infra/terraform/*.tfstate*
+mlruns
+mlflow.db
+.env
+*.log
