@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare local Compose settings
+        run: cp .env.example .env
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r scripts/requirements-train.txt
+          pip install -r app/api/requirements.txt pytest dvc
+      - name: Generate and train
+        run: |
+          python scripts/generate_data.py
+          python scripts/drift.py --save-reference
+          python scripts/train.py
+      - name: Test API
+        run: pytest -q
+      - name: Validate Docker Compose
+        run: docker compose config --quiet
+      - name: Build images
+        run: docker compose build api dashboard train

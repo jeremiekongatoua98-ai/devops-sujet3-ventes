@@ -1,0 +1,23 @@
+stages:
+  generate:
+    cmd: python scripts/generate_data.py
+    deps:
+      - scripts/generate_data.py
+    outs:
+      - data/sales.csv
+  train:
+    cmd: python scripts/train.py
+    deps:
+      - scripts/train.py
+      - data/sales.csv
+    outs:
+      - models/model.pkl
+    metrics:
+      - metrics.json:
+          cache: false
+  drift:
+    cmd: python scripts/drift.py
+    deps:
+      - scripts/drift.py
+      - data/sales.csv
+      - data/reference_stats.json

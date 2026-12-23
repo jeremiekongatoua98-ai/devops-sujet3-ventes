@@ -21,29 +21,82 @@ services:
 
   api:
     build:
-      context: ./app/api
+      context: .
+      dockerfile: app/api/Dockerfile
     environment:
       MYSQL_HOST: mysql
       MYSQL_PORT: "3306"
       MYSQL_DATABASE: ${MYSQL_DATABASE:-sales}
       MYSQL_USER: ${MYSQL_USER:-sales_app}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Copy .env.example to .env and set MYSQL_PASSWORD}
+      MODEL_PATH: /models/model.pkl
+    volumes:
+      - ./models:/models:ro
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
       mysql:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
 
   dashboard:
     build:
-      context: ./app/dashboard
+      context: .
+      dockerfile: app/dashboard/Dockerfile
     environment:
       API_BASE_URL: http://api:8000
     ports:
       - "${DASHBOARD_PORT:-8501}:8501"
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - api
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin-factice}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+
+  train:
+    profiles: ["tools"]
+    build:
+      context: ./scripts
+    working_dir: /work
+    environment:
+      MAE_THRESHOLD: ${MAE_THRESHOLD:-8.0}
+    volumes:
+      - ./:/work
+    command: sh -c "python scripts/generate_data.py && python scripts/train.py"
 
 volumes:
   mysql-data:
+  grafana-data:
